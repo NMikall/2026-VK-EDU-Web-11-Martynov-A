@@ -9,7 +9,7 @@ from questions.models import Question, Answer, Tag
 from django.shortcuts import render, get_object_or_404, redirect
 
 
-def paginate(objects_list, request, per_page=10):
+def paginate(objects_list, request, per_page=20):
     paginator = Paginator(objects_list, per_page)
     page_number = request.GET.get('page', 1)
     try:
@@ -61,7 +61,7 @@ def question(request, question_id):
             return redirect(f"{question_cur.get_absolute_url()}?page={page}#answer-{answer.id}")
     else:
         form = AnswerForm()
-    page_obj = paginate(Answer.objects.for_question(question_id), request)
+    page_obj = paginate(Answer.objects.for_question(question_id), request, 30)
     return render(request, 'questions/question.html', context={'question': question_cur, 'Questions': page_obj.object_list, 'page_obj': page_obj, 'form': form})
 
 

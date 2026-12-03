@@ -21,18 +21,18 @@ class QuestionManager(models.Manager):
         return self.filter(is_active=True).order_by('-likes', '-id').select_related('user__profile').prefetch_related('tags_set__tag')
 
     def by_tag(self, tag_name):
-        return self.new().filter(tags__tag__name_tag=tag_name)
+        return self.best().filter(tags__tag__name_tag=tag_name)
 
     def search(self, query):
         return self.new().filter(Q(title__icontains=query) | Q(text__icontains=query))
 
 class AnswerManager(models.Manager):
     def for_question(self, question_id):
-        return self.filter(question_id=question_id, is_active=True).order_by('-likes', '-id').select_related('user__profile')
+        return self.filter(question_id=question_id, is_active=True).order_by('-likes', '-created_at', '-id').select_related('user__profile')
 
-    def page_of(self, answer, per_page=10):
+    def page_of(self, answer, per_page=30):
         answers = self.filter(question_id=answer.question_id, is_active=True)
-        before = answers.filter(likes__gt=answer.likes).count() + answers.filter(likes=answer.likes, id__gt=answer.id).count()
+        before = answers.filter(likes__gt=answer.likes).count() + answers.filter(likes=answer.likes, created_at__gt=answer.created_at).count() + answers.filter(likes=answer.likes, created_at=answer.created_at, id__gt=answer.id).count()
         return before // per_page + 1
 
 class Question(DefaultModel):
