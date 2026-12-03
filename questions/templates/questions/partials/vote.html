@@ -1,0 +1,15 @@
+<div class="d-flex flex-column align-items-center gap-1">
+    <button type="button"
+            class="btn btn-sm btn-outline-success {% if item.my_vote == True %}active{% endif %}"
+            aria-label="Нравится"
+            aria-pressed="{% if item.my_vote == True %}true{% else %}false{% endif %}"
+            {% if not user.is_authenticated %} disabled title="Log in to like" {% endif %}
+            data-id="{{ item.id }}" data-kind="{{ kind }}" data-type="like">▲</button>
+    <span class="fw-bold" data-like-counter="{{ kind }}-{{ item.id }}">{{ item.likes }}</span>
+    <button type="button"
+            class="btn btn-sm btn-outline-danger {% if item.my_vote == False %}active{% endif %}"
+            aria-label="Не нравится"
+            aria-pressed="{% if item.my_vote == False %}true{% else %}false{% endif %}"
+            {% if not user.is_authenticated %}disabled title="Log in to dislike" {% endif %}
+            data-id="{{ item.id }}" data-kind="{{ kind }}" data-type="dislike">▼</button>
+</div>

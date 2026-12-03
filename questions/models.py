@@ -57,11 +57,18 @@ class Question(DefaultModel):
         if like is None:
             QuestionLike.objects.create(user=user, question=self, like_or_dislike=is_like)
             Question.objects.filter(pk=self.pk).update(likes=F('likes') + (1 if is_like else -1))
+            my_vote = is_like
         elif like.like_or_dislike != is_like:
+            like.like_or_dislike = is_like
+            like.save(update_fields=['like_or_dislike'])
+            Question.objects.filter(pk=self.pk).update(likes=F('likes') + (2 if is_like else -2))
+            my_vote = is_like
+        else:
             like.delete()
-            Question.objects.filter(pk=self.pk).update(likes=F('likes') + (1 if is_like else -1))
+            Question.objects.filter(pk=self.pk).update(likes=F('likes') + (-1 if is_like else 1))
+            my_vote = None
         self.refresh_from_db(fields=['likes'])
-        return self.likes
+        return self.likes, my_vote
 
 class Answer(DefaultModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, verbose_name="Пользователь")
@@ -83,11 +90,18 @@ class Answer(DefaultModel):
         if like is None:
             AnswerLike.objects.create(user=user, answer=self, like_or_dislike=is_like)
             Answer.objects.filter(pk=self.pk).update(likes=F('likes') + (1 if is_like else -1))
+            my_vote = is_like
         elif like.like_or_dislike != is_like:
+            like.like_or_dislike = is_like
+            like.save(update_fields=["like_or_dislike"])
+            Answer.objects.filter(pk=self.pk).update(likes=F('likes') + (2 if is_like else -2))
+            my_vote = is_like
+        else:
             like.delete()
-            Answer.objects.filter(pk=self.pk).update(likes=F('likes') + (1 if is_like else -1))
+            Answer.objects.filter(pk=self.pk).update(likes=F('likes') + (-1 if is_like else 1))
+            my_vote = None
         self.refresh_from_db(fields=['likes'])
-        return self.likes
+        return self.likes, my_vote
 
     def answer_best(self, user):
         if self.question.user_id != user.id:

@@ -31,15 +31,16 @@
                    role="button" {% if not user.is_authenticated %} title="Log in to ask a question" {% endif %}>Ask!</a>
                 {% if user.is_authenticated %}
                     <div class="d-flex flex-row">
-                        <div>
-                            <img class="avatar" src="{{ user.profile.avatar.url }}" alt="User's photo"
-                                 width="60" height="60">
-                        </div>
+                        {% include 'partials/avatar.html' with avatar=user.profile.avatar %}
                         <div class="ps-2 move">
                             <p>{{ user.profile.nickname }}</p>
                         <div>
                             <a href="{% url 'profile' %}" class="me-4">settings</a>
-                            <a href="{% url 'logout' %}">log_out</a>
+                            <form action="{% url 'logout' %}" method="POST">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button class="btn btn-link p-0" type="submit">log_out</button>
+                            </form>
                         </div>
                         </div>
                     </div>

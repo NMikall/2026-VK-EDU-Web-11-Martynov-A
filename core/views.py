@@ -3,6 +3,7 @@ from django.http.response import HttpResponseRedirect
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from core.forms import LoginForm, RegistrationForm
 from django.contrib.auth.decorators import login_required
@@ -54,6 +55,14 @@ def signup(request):
         form = RegistrationForm()
     return render(request, 'core/signup.html', context={'form': form})
 
+@require_POST
 def logout(request):
     auth.logout(request)
-    return redirect(request.META.get('HTTP_REFERER', 'index'))
+    next = request.POST.get('next', '/')
+    if url_has_allowed_host_and_scheme(
+            next,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+    ):
+        return HttpResponseRedirect(next)
+    return redirect('index')

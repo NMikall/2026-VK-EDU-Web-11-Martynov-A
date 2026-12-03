@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.db.models import F
 
 from questions.models import Answer, Question, Tag, Tags
@@ -34,9 +35,12 @@ class QuestionForm(forms.ModelForm):
             raise forms.ValidationError('Tags cannot be an empty string')
         if len(tags) > 3:
             raise forms.ValidationError('Tags cannot be more than 3 tag')
+        for tag in tags:
+            if "/" in tag:
+                raise forms.ValidationError('Tags cannot contain slashes')
         return list(tags)
 
-
+    @transaction.atomic
     def save(self, user):
         question = super().save(commit=False)
         question.user = user

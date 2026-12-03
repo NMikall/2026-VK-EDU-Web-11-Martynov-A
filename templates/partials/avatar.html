@@ -1,0 +1,10 @@
+{% load static %}
+<div>
+    {% if avatar and avatar.name != 'avatar.webp' %}
+        <img class="avatar" src="{{ avatar.url }}" alt="User's photo"
+            width="{{ size|default:'60' }}" height="{{ size|default:'60' }}">
+    {% else %}
+        <img class="avatar" src="{% static 'core/static/img/avatar.webp' %}" alt="User's photo"
+            width="{{ size|default:'60' }}" height="{{ size|default:'60' }}">
+    {% endif %}
+</div>

@@ -41,10 +41,7 @@
         </div>
         <div class="mb-3">
             <label for="avatar" class="form-label">Upload avatar</label>
-            <div>
-                <img src="{{ user.profile.avatar.url }}" alt="User's photo"
-                     width="100" height="100" class="avatar">
-            </div>
+            {% include 'partials/avatar.html' with avatar=user.profile.avatar %}
             <input class="form-control {% if profile_form.avatar.errors %} is-invalid{% endif %}" type="file" name="avatar" id="avatar" accept="image/*"
                    {% if profile_form.avatar.errors %} aria-invalid="true" aria-describedby="avatar-error"{% endif %}>
             {% if profile_form.avatar.errors %}

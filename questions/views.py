@@ -1,10 +1,10 @@
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
+from django.db.models import BooleanField, OuterRef, Subquery, Value
 from django.http import JsonResponse
-from django.views.decorators.http import require_POST
 
 from questions.forms import QuestionForm, AnswerForm
-from questions.models import Question, Answer, Tag
+from questions.models import Question, Answer, Tag, QuestionLike, AnswerLike
 
 from django.shortcuts import render, get_object_or_404, redirect
 
@@ -21,13 +21,35 @@ def paginate(objects_list, request, per_page=20):
         return page_obj
 
 
+def with_my_vote(objects, user):
+    if not user.is_authenticated:
+        return objects.annotate(my_vote=Value(None, output_field=BooleanField()))
+
+    if objects.model is Question:
+        votes = QuestionLike.objects.filter(user=user, question_id=OuterRef('pk'))
+    else:
+        votes = AnswerLike.objects.filter(user=user, answer_id=OuterRef('pk'))
+
+    return objects.annotate(
+        my_vote=Subquery(votes.values('like_or_dislike')[:1])
+    )
+
 def index(request):
-    page_obj = paginate(Question.objects.new(), request)
-    return render(request, 'questions/index.html', context={'Questions': page_obj.object_list, 'page_obj': page_obj})
+    questions = with_my_vote(Question.objects.new(), request.user)
+    page_obj = paginate(questions, request)
+    return render(request, 'questions/index.html', {
+        'Questions': page_obj.object_list,
+        'page_obj': page_obj,
+    })
+
 
 def hot(request):
-    page_obj = paginate(Question.objects.best(), request)
-    return render(request, 'questions/hot.html', context={'Questions': page_obj.object_list, 'page_obj': page_obj})
+    questions = with_my_vote(Question.objects.best(), request.user)
+    page_obj = paginate(questions, request)
+    return render(request, 'questions/hot.html', {
+        'Questions': page_obj.object_list,
+        'page_obj': page_obj,
+    })
 
 @login_required(login_url='login')
 def ask(request):
@@ -43,16 +65,28 @@ def ask(request):
 
 def search(request):
     query = request.GET.get('query', '')
-    page_obj = paginate(Question.objects.search(query), request)
-    return render(request, 'questions/index.html', context={'Questions': page_obj.object_list, 'page_obj': page_obj, 'query': query})
+    questions = with_my_vote(Question.objects.search(query), request.user)
+    page_obj = paginate(questions, request)
+    return render(request, 'questions/index.html', {
+        'Questions': page_obj.object_list,
+        'page_obj': page_obj,
+        'query': query,
+    })
+
 
 def tags(request, tag_name):
     get_object_or_404(Tag, name_tag=tag_name)
-    page_obj = paginate(Question.objects.by_tag(tag_name), request)
-    return render(request, 'questions/tags.html', context={'Questions': page_obj.object_list, 'page_obj': page_obj, 'tag': tag_name})
+    questions = with_my_vote(Question.objects.by_tag(tag_name), request.user)
+    page_obj = paginate(questions, request)
+    return render(request, 'questions/tags.html', {
+        'Questions': page_obj.object_list,
+        'page_obj': page_obj,
+        'tag': tag_name,
+    })
 
 def question(request, question_id):
-    question_cur = get_object_or_404(Question.objects.new(), pk=question_id)
+    questions = with_my_vote(Question.objects.new(), request.user)
+    question_cur = get_object_or_404(questions, pk=question_id)
     if request.method == 'POST' and request.user.is_authenticated:
         form = AnswerForm(request.POST)
         if form.is_valid():
@@ -61,28 +95,51 @@ def question(request, question_id):
             return redirect(f"{question_cur.get_absolute_url()}?page={page}#answer-{answer.id}")
     else:
         form = AnswerForm()
-    page_obj = paginate(Answer.objects.for_question(question_id), request, 30)
-    return render(request, 'questions/question.html', context={'question': question_cur, 'Questions': page_obj.object_list, 'page_obj': page_obj, 'form': form})
+    answers = with_my_vote(Answer.objects.for_question(question_id), request.user)
+    page_obj = paginate(answers, request, per_page=30)
+    return render(request, 'questions/question.html', {
+        'question': question_cur,
+        'Questions': page_obj.object_list,
+        'page_obj': page_obj,
+        'form': form,
+    })
 
 
 
-@require_POST
-@login_required
+
 def like_question(request, question_id, vote_type):
-    quest = get_object_or_404(Question, pk=question_id)
-    return JsonResponse({'count': quest.vote(request.user, vote_type == 'like')})
+    if request.method != "POST":
+        return JsonResponse({'error': 'Use POST.'}, status=405, headers={'Allow': 'POST'})
+    if request.user.is_authenticated:
+        quest = Question.objects.filter(pk=question_id).first()
+        if not quest:
+            return JsonResponse({'error': "Question not found."}, status=404)
+        count, my_vote = quest.vote(request.user, vote_type == 'like')
+        return JsonResponse({'count': count, 'my_vote': my_vote})
+    return JsonResponse({'error': 'Please log in to vote.'}, status=401)
 
 
-@require_POST
-@login_required
+
 def like_answer(request, answer_id, vote_type):
-    answer = get_object_or_404(Answer, pk=answer_id)
-    return JsonResponse({'count': answer.vote(request.user, vote_type == 'like')})
+    if request.method != "POST":
+        return JsonResponse({'error': 'Use POST.'}, status=405, headers={'Allow': 'POST'})
+    if request.user.is_authenticated:
+        answer =Answer.objects.filter(pk=answer_id).first()
+        if not answer:
+            return JsonResponse({'error': "Answer not found."}, status=404)
+        count, my_vote = answer.vote(request.user, vote_type == 'like')
+        return JsonResponse({'count': count, 'my_vote': my_vote})
+    return JsonResponse({'error': 'Please log in to vote.'}, status=401)
 
-@require_POST
-@login_required
+
 def best_answer(request, question_id, answer_id):
-    answer = get_object_or_404(Answer, pk=answer_id, question_id=question_id)
-    if not answer.answer_best(request.user):
-        return JsonResponse({'error': 'forbidden'}, status=403)
-    return JsonResponse({'ok': True})
+    if request.method != "POST":
+        return JsonResponse({'error': 'Use POST.'}, status=405, headers={'Allow': 'POST'})
+    if request.user.is_authenticated:
+        answer = Answer.objects.filter(pk=answer_id, question_id=question_id).first()
+        if not answer:
+            return JsonResponse({'error': "Answer not found."}, status=404)
+        if not answer.answer_best(request.user):
+            return JsonResponse({'error': 'Only the author of the question can select the best answer.'}, status=403)
+        return JsonResponse({'ok': True})
+    return JsonResponse({'error': 'Please log in to select the best answer.'}, status=401)

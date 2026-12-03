@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth.models import User
 from django.contrib import auth
 from django.contrib.auth.password_validation import validate_password
+from django.core.files.uploadedfile import UploadedFile
 
 from core.models import Profile
 
@@ -46,16 +47,27 @@ class RegistrationForm(forms.ModelForm):
         super().clean()
         password = self.cleaned_data.get('password')
         repeat_password = self.cleaned_data.get('repeat_password')
-        if password != repeat_password:
+        if password and repeat_password and password != repeat_password:
             raise forms.ValidationError("Passwords do not match.")
+        user = User(password=password, username=self.cleaned_data.get('username'), email=self.cleaned_data.get('email'))
+        try:
+            if password:
+                validate_password(password, user)
+        except forms.ValidationError as e:
+            self.add_error('password', e)
         return self.cleaned_data
 
     def clean_password(self):
         password = self.cleaned_data.get('password')
         if len(password) > 50:
             raise forms.ValidationError("Password must be less than 50 characters.")
-        validate_password(password)
         return password
+
+    def clean_avatar(self):
+        avatar = self.cleaned_data.get('avatar')
+        if avatar and avatar.size > 3 * 1024 * 1024:
+            raise forms.ValidationError("Avatar must be 3 MB or smaller.")
+        return avatar
 
 
     def save(self, commit=True):
@@ -80,3 +92,8 @@ class ProfileUpdateForm(forms.ModelForm):
         model = Profile
         fields = ['nickname', 'avatar']
 
+    def clean_avatar(self):
+        avatar = self.cleaned_data.get('avatar')
+        if isinstance(avatar, UploadedFile) and avatar.size > 3 * 1024 * 1024:
+            raise forms.ValidationError("Avatar must be 3 MB or smaller.")
+        return avatar
