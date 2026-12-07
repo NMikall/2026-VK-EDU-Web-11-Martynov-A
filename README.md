@@ -24,5 +24,4 @@
 В Docker: `docker compose exec web python manage.py fill_db 10001`
 
 ## База данных
-
 В качестве БД используется PostgreSQL.
