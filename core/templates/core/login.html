@@ -3,24 +3,33 @@
 
 {% block content %}
 <div class="col-md-9">
+    {% if not user.is_authenticated %}
     <h1>Log In</h1>
-    <form action="#" method="GET">
+    {% if form.non_field_errors %}
         <div class="alert alert-danger" role="alert">
-            You have entered an incorrect login or password!
+            {{ form.non_field_errors }}
         </div>
+    {% endif %}
+    <form action="" method="POST">
+        {% csrf_token %}
         <div class="input-group mb-1">
             <label class="input-group-text" for="login">Login:</label>
-            <input type="text" class="form-control is-invalid" aria-invalid="true" aria-describedby="login-error"
+            <input type="text" value="{{ form.username.value|default:'' }}" name="username" class="form-control {% if form.username.errors %} is-invalid{% endif %}"
+                   {% if form.username.errors %} aria-invalid="true" aria-describedby="login-error"{% endif %}
                    placeholder="Your login" maxlength="20" id="login" required>
-            <div class="invalid-feedback" id="login-error">Enter the login</div>
+            {% if form.username.errors %}
+                <p class="invalid-feedback" id="login-error">{{ form.username.errors }}</p>
+            {% endif %}
         </div>
-        <div class="form-text mb-3">Login is a maximum of 20 characters</div>
         <div class="input-group mb-1">
             <label class="input-group-text" for="password">Password:</label>
-            <input type="password" class="form-control" placeholder="Your password" maxlength="50" id="password"
-                   required>
+            <input type="password" name="password" class="form-control {% if form.password.errors %} is-invalid {% endif %}"
+                   {% if form.password.errors %} aria-invalid="true" aria-describedby="password-error"{% endif %}
+                   placeholder="Your password" maxlength="50" id="password" required>
+            {% if form.password.errors %}
+                <p class="invalid-feedback" id="password-error">{{ form.password.errors }}</p>
+            {% endif %}
         </div>
-        <div class="form-text mb-3">Password is a maximum of 50 characters</div>
         <div class="mb-3">
             <input class="btn btn-primary" type="submit" value="Log in!">
         </div>
@@ -29,5 +38,12 @@
             <a href="{% url 'signup' %}"><h5>create new account</h5></a>
         </div>
     </form>
+    {% else %}
+    <form action="{% url 'logout' %}" method="POST">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="btn btn-link p-0" type="submit">log_out</button>
+    </form>
+    {% endif %}
 </div>
 {% endblock %}
