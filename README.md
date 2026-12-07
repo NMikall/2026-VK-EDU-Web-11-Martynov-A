@@ -1,19 +1,18 @@
-## Обо мне
-Мартынов Аким, студент 2 курса кафедры ИУ9 (ИУ9-32Б) МГТУ им. Баумана, из группы WEB-11.
+# HW-2 - Обработка HTTP запросов
 
-## HW-1 — Вёрстка статического сайта
+## Локальный запуск
 
-Статическая HTML/CSS реализация макета веб-сайта вопросов и ответов. Используется Bootstrap.
+1. `python -m venv .venv`
+2. `source .venv/bin/activate` (или `.venv\Scripts\activate` на Windows)
+3. `pip install -r requirements.txt`
+4. `cp .env.example .env`
+5. `python manage.py runserver`
 
-### Страницы
-- `base.html` — общий макет (header, footer, aside)
-- `index.html` — главная страница со списком вопросов
-- `tags.html` — страница с вопросами по тегу
-- `question.html` — страница вопроса (карточка вопроса, список ответов, форма ответа)
-- `ask.html` — форма добавления вопроса
-- `login.html` — страница авторизации
-- `signup.html` — страница регистрации
-- `profile.html` — редактирование профиля
+Сайт откроется на http://127.0.0.1:8000
 
-### Как открыть
-Открыть файл `public/base.html` в браузере.
+## Запуск через Docker
+
+1. `cp .env.example .env`
+2. `docker compose up --build`
+
+Сайт откроется на http://localhost:8000
