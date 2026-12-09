@@ -123,10 +123,12 @@ def question(request, question_id):
         form = AnswerForm(request.POST)
         if form.is_valid():
             answer = form.save(request.user, question_cur)
-            transaction.on_commit(lambda: publish_new_answer.delay(answer.pk))
-            transaction.on_commit(lambda: send_email_to_author.delay(answer.pk))
             page = Answer.objects.page_of(answer)
-            return redirect(f"{question_cur.get_absolute_url()}?page={page}#answer-{answer.id}")
+            answer_path = f"{question_cur.get_absolute_url()}?page={page}#answer-{answer.pk}"
+            answer_url = request.build_absolute_uri(answer_path)
+            transaction.on_commit(lambda: publish_new_answer.delay(answer.pk))
+            transaction.on_commit(lambda: send_email_to_author.delay(answer.pk, answer_url))
+            return redirect(answer_path)
     else:
         form = AnswerForm()
     answers = with_my_vote(Answer.objects.for_question(question_id), request.user)
