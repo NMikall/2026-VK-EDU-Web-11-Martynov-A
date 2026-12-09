@@ -27,4 +27,5 @@ urlpatterns = [
     path('like/question/<int:question_id>/<str:vote_type>/', views.like_question, name='like_question'),
     path('like/answer/<int:answer_id>/<str:vote_type>/', views.like_answer, name='like_answer'),
     path('best/<int:question_id>/<int:answer_id>/', views.best_answer, name='best_answer'),
+    path('question/<int:question_id>/answer/<int:answer_id>/', views.answer_card, name='answer_card'),
 ]

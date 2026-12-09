@@ -11,8 +11,7 @@ from django.shortcuts import render, redirect
 
 from core.forms import UserUpdateForm, ProfileUpdateForm
 from core.models import Profile
-
-
+from questions.tasks import get_popular_tags, get_best_members
 # Create your views here.
 
 
@@ -29,7 +28,10 @@ def profile(request):
     else:
         user_form = UserUpdateForm(instance=request.user)
         profile_form = ProfileUpdateForm(instance=profile_obj)
-    return render(request, 'core/profile.html', context={'user_form': user_form, 'profile_form': profile_form})
+    return render(request, 'core/profile.html', context={'user_form': user_form,
+                                                         'profile_form': profile_form,
+                                                         'popular_tags': get_popular_tags(),
+                                                         'best_members': get_best_members(),})
 
 def login(request):
     if request.method == 'POST':
@@ -42,7 +44,9 @@ def login(request):
             return redirect(url)
     else:
         form = LoginForm()
-    return render(request, 'core/login.html', context={'form': form})
+    return render(request, 'core/login.html', context={'form': form,
+                                                       'popular_tags': get_popular_tags(),
+                                                       'best_members': get_best_members(),})
 
 def signup(request):
     if request.method == 'POST':
@@ -53,7 +57,9 @@ def signup(request):
             return HttpResponseRedirect(reverse('index'))
     else:
         form = RegistrationForm()
-    return render(request, 'core/signup.html', context={'form': form})
+    return render(request, 'core/signup.html', context={'form': form,
+                                                        'popular_tags': get_popular_tags(),
+                                                        'best_members': get_best_members(),})
 
 @require_POST
 def logout(request):

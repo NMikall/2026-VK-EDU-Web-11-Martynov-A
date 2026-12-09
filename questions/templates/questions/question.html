@@ -17,37 +17,128 @@
                     <div>
                         <p>Tags: {% for item in question.tags_set.all %}
                             <a href="{% url 'tags' item.tag.name_tag %}">{{ item.tag.name_tag }}</a>
-                        {% endfor %}</p>
+                            {% endfor %}</p>
                     </div>
-                    <p class="card-text"><small class="text-body-secondary">The question was asked {% language 'en' %}{{ question.created_at|timesince }}{% endlanguage %} ago</small>
+                    <p class="card-text"><small class="text-body-secondary">The question was asked {% language 'en' %}{{
+                        question.created_at|timesince }}{% endlanguage %} ago</small>
                     </p>
                 </div>
             </div>
         </div>
     </div>
-    <h2 class="border-top border-dark pt-2 mx-2 mb-3">Answers ({{ question.number_of_answers }})</h2>
+    <h2 id="answers-heading" data-page="{{ page_obj.number }}"
+        class="border-top border-dark pt-2 mx-2 mb-3">
+        Answers ({{ page_obj.paginator.count }})
+    </h2>
+
     {% for answer in Questions %}
-        {% include 'questions/partials/answer.html' with answer=answer %}
+    {% include 'questions/partials/answer.html' with answer=answer %}
     {% empty %}
-        <p>No answers to this question yet</p>
+    <p id="no-answers">No answers to this question yet</p>
     {% endfor %}
+
     {% include 'questions/partials/pagination.html' %}
     <div class="card m-2">
         <div class="card-body">
             <form action="" method="POST">
                 {% csrf_token %}
                 <label for="answer" class="form-label fw-semibold">Your answer</label>
-                <textarea id="answer" name="text" class="form-control mb-1 {% if form.text.errors %} is-invalid {% endif %}"
+                <textarea id="answer" name="text"
+                          class="form-control mb-1 {% if form.text.errors %} is-invalid {% endif %}"
                           rows="4" maxlength="2000" placeholder="Enter your answer here"
-                          {% if form.text.errors %} aria-invalid="true" aria-describedby="answer-error" {% endif %} required>{{ form.text.value|default:'' }}</textarea>
+                          {% if form.text.errors %} aria-invalid="true" aria-describedby="answer-error" {% endif %}
+                          required>{{ form.text.value|default:'' }}</textarea>
                 {% if form.text.errors %}
-                    <p class="invalid-feedback" id="answer-error">{{ form.text.errors }}</p>
+                <p class="invalid-feedback" id="answer-error">{{ form.text.errors }}</p>
                 {% endif %}
                 <button type="submit" class="btn btn-primary"
-                        {% if not user.is_authenticated %} disabled title="Log in to answer" {% endif %}>Answer</button>
+                        {% if not user.is_authenticated %} disabled title="Log in to answer" {% endif %}>Answer
+                </button>
             </form>
         </div>
     </div>
 </div>
+<script src="https://unpkg.com/centrifuge@5.4.0/dist/centrifuge.js"></script>
+
+<script>
+
+    function compareAnswerCards(first, second) {
+        function rating(card) {
+            return Number(card.querySelector('[data-like-counter]').textContent)
+        }
+
+        return rating(second) - rating(first)
+            || Number(second.dataset.createdSeconds) - Number(first.dataset.createdSeconds)
+            || Number(second.dataset.createdMicros) - Number(first.dataset.createdMicros)
+            || Number(second.dataset.answerCard) - Number(first.dataset.answerCard)
+    }
+
+    async function showNewAnswer(answerId) {
+        const heading = document.getElementById('answers-heading')
+        if (heading.dataset.page !== '1') {
+            alert('A new answer has been posted.')
+            return
+        }
+        const response = await fetch(`/question/{{ question.id }}/answer/${answerId}/`)
+        if (!response.ok) {
+            throw new Error('Could not load the new answer.')
+        }
+        const data = await response.json()
+        heading.textContent = `Answers (${data.count})`
+        if (document.getElementById(`answer-${answerId}`)) return
+        const template = document.createElement('template')
+        template.innerHTML = data.html.trim()
+        const newCard = template.content.firstElementChild
+        const cards = Array.from(document.querySelectorAll('[data-answer-card]'))
+        const nextCard = cards.find(card => compareAnswerCards(newCard, card) < 0)
+        document.getElementById('no-answers')?.remove()
+        if (nextCard) {
+            nextCard.before(newCard)
+        } else if (cards.length > 0) {
+            cards[cards.length - 1].after(newCard)
+        } else {
+            heading.after(newCard)
+        }
+    }
+
+    const centrifuge = new Centrifuge('ws://127.0.0.1:8005/connection/websocket', {
+        token: '{{ connection_token|escapejs }}',
+    })
+
+    const sub = centrifuge.newSubscription('cards:{{ question.id }}')
+    let pendingUpdate = Promise.resolve()
+
+    sub.on('publication', (ctx) => {
+        console.log('PUBLICATION:', ctx.data)
+        pendingUpdate = pendingUpdate
+            .then(() => showNewAnswer(ctx.data.answer_id))
+            .catch((error) => {
+                console.error(error)
+                alert('Could not load the new answer. Please refresh the page.')
+            })
+    })
+
+    centrifuge.on('connected', () => console.log('connected'))
+    sub.on('subscribed', (ctx) => console.log('subscribed', ctx.channel))
+
+    centrifuge.on('error', (ctx) => {
+        console.error('Connection error:', ctx)
+    })
+
+    centrifuge.on('disconnected', (ctx) => {
+        console.log('Disconnected:', ctx)
+    })
+
+    sub.on('error', (ctx) => {
+        console.error('Subscription error:', ctx)
+    })
+
+    sub.on('subscribing', (ctx) => {
+        console.log('Subscribing:', ctx)
+    })
+
+    sub.subscribe()
+    centrifuge.connect()
+</script>
 
 {% endblock %}

@@ -11,6 +11,8 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 import os
 from pathlib import Path
+
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 
@@ -45,6 +47,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'questions',
     'core',
+    'django.contrib.postgres',
 ]
 
 MIDDLEWARE = [
@@ -148,8 +151,48 @@ if DEBUG:
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+CENTRIFUGE_HMAC_SECRET = os.getenv('CENTRIFUGE_HMAC_SECRET')
+CENTRIFUGE_API_KEY = os.getenv('CENTRIFUGE_API_KEY')
+CENTRIFUGE_API_URL = os.getenv('CENTRIFUGE_API_URL')
+
+REDIS_HOST = os.getenv('REDIS_HOST', '127.0.0.1')
+REDIS_PORT = os.getenv('REDIS_PORT', '6379')
+REDIS_URL = f'redis://{REDIS_HOST}:{REDIS_PORT}'
+
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": f'{REDIS_URL}/10',
+        "OPTIONS": {"CLIENT_CLASS": "django_redis.client.DefaultClient"},
+        "TIMEOUT": 60 * 10,
+    }
+}
+
+CELERY_BROKER_URL = f'{REDIS_URL}/11'
+CELERY_RESULT_BACKEND = f'{REDIS_URL}/13'
+
+CELERY_BEAT_SCHEDULER = "redbeat.RedBeatScheduler"
+
+CELERY_BEAT_SCHEDULE = {
+    'debug task every minute': {
+        'task': 'questions.tasks.debug_task',
+        'schedule': crontab(minute='*'),
+    },
+    'refresh popular tags': {
+        'task': 'questions.tasks.refresh_popular_tags',
+        'schedule': crontab(minute='*/5'),
+    },
+    'refresh best members': {
+        'task': 'questions.tasks.refresh_best_members',
+        'schedule': crontab(minute='*/5'),
     },
 }
+
+REDBEAT_REDIS_URL = f'{REDIS_URL}/12'
+CELERY_REDBEAT_REDIS_URL = REDBEAT_REDIS_URL
+
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = os.getenv('EMAIL_HOST', '127.0.0.1')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '1025'))
+EMAIL_USE_TLS = False
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'test@test.local')
