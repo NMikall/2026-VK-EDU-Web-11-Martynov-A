@@ -55,7 +55,7 @@ def publish_new_answer(answer_id):
 
 
 @app.task(ignore_result=True)
-def send_email_to_author(answer_id):
+def send_email_to_author(answer_id, answer_url):
     answer = Answer.objects.select_related('question__user').filter(pk=answer_id).first()
     if answer is None:
         return
@@ -63,7 +63,8 @@ def send_email_to_author(answer_id):
     if answer.user_id == author.id or not author.email:
         return
     send_mail('New answers',
-              f'You received a new answer to "{answer.question.title}":\n\n{answer.text}',
+              f'You received a new answer to "{answer.question.title}":\n\n'
+              f'{answer.text}\n\nView answer: {answer_url}',
               from_email=settings.DEFAULT_FROM_EMAIL,
               recipient_list=[author.email],
               fail_silently=False,

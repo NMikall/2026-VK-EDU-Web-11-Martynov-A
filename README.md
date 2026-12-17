@@ -46,6 +46,47 @@
 2. В объекте `client` задайте `allowed_origins` со значением `["http://127.0.0.1:8000", "http://localhost:8000"]`. На верхнем уровне файла добавьте поле `"channel": {"namespaces": [{"name": "cards", "allow_subscribe_for_client": true, "allow_subscribe_for_anonymous": true}]}`.
 3. Из созданного файла скопируйте значение `client.token.hmac_secret_key` в `CENTRIFUGE_HMAC_SECRET`, а `http_api.key` — в `CENTRIFUGE_API_KEY` выбранного env-файла. В репозитории хранится только шаблон `.env.example`; рабочие ключи и пароли остаются локально.
 
+## Запуск через Gunicorn и nginx
+
+1. Выполните шаги локального запуска до `python manage.py runserver`. Тут приложение запускается через Gunicorn.
+2. Установите nginx и ApacheBench: `sudo apt install nginx apache2-utils`.
+3. Соберите статику: `python manage.py collectstatic --noinput`. В `conf/nginx.conf` укажите пути к папкам `static` и `media` своего проекта.
+4. Из папки с `manage.py` запустите в двух отдельных терминалах:
+
+   ```bash
+   gunicorn -c conf/gunicorn.py
+   ```
+
+   ```bash
+   gunicorn --bind 127.0.0.1:8081 test_wsgi:application
+   ```
+
+5. Подключите конфиг nginx:
+
+   ```bash
+   sudo cp conf/nginx.conf /etc/nginx/conf.d/asqa.conf
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+Сайт откроется на <http://localhost/>. Тестовый файл доступен на <http://localhost/sample.html>, а отдельный WSGI-скрипт — на <http://localhost:8081/>.
+
+## Проверка производительности
+
+Проведены пять замеров ApacheBench. В каждом — 5000 запросов, по 20 одновременно. Размер ответа — 4096 байт.
+
+1. Статический файл через nginx.
+2. Тот же файл через Gunicorn.
+3. Динамический ответ через Gunicorn.
+4. Динамический ответ через nginx и Gunicorn.
+5. Тот же ответ с кэшем nginx.
+
+## Результаты замеров
+
+- При отдаче статического файла nginx обработал 19 794 запроса/с, а Gunicorn с динамическим WSGI-ответом — 4 446 запросов/с. В этом тесте nginx отдал статику в 4,45 раза быстрее.
+- При проксировании без кэша nginx обработал 2 973 запроса/с, а с включённым `proxy_cache` — 20 306 запросов/с. Кэш увеличил пропускную способность в 6,83 раза.
+
+Полные результаты пяти замеров находятся в папке `benchmarks/`.
+
 ## Создание суперпользователя
 
 `python manage.py createsuperuser`
