@@ -1,7 +1,14 @@
+from django.utils import timezone
+
+from dateutil.relativedelta import relativedelta
 from django.contrib.auth.models import User
 from django.db import models
-from django.db.models import Q, F
+from django.db.models import Q, F, Count
 from django.urls import reverse
+import re
+
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchQuery, SearchVector
 
 
 
@@ -12,6 +19,9 @@ class DefaultModel(models.Model):
     class Meta:
         abstract = True
 
+
+def question_search_vector():
+    return SearchVector('title', 'text', config='simple')
 
 class QuestionManager(models.Manager):
     def new(self):
@@ -24,7 +34,18 @@ class QuestionManager(models.Manager):
         return self.best().filter(tags__tag__name_tag=tag_name)
 
     def search(self, query):
-        return self.new().filter(Q(title__icontains=query) | Q(text__icontains=query))
+        words = re.findall(r'[^\W_]+', query, flags=re.UNICODE)
+        if not words:
+            return self.none()
+        expression = ' & '.join(f'{word}:*' for word in words)
+        search_query = SearchQuery(expression, search_type='raw', config='simple')
+        return self.new().alias(
+            search_document=question_search_vector()
+        ).filter(search_document=search_query)
+
+class TagManager(models.Manager):
+    def popular(self):
+        return self.filter(tags__question__created_at__gte=timezone.now()-relativedelta(months=3)).annotate(count=Count('tags__question')).order_by('-count', 'id')[:10]
 
 class AnswerManager(models.Manager):
     def for_question(self, question_id):
@@ -45,6 +66,9 @@ class Question(DefaultModel):
     class Meta:
         verbose_name = "Вопрос"
         verbose_name_plural = "Вопросы"
+        indexes = [
+            GinIndex(question_search_vector(), name='question_search_gin'),
+        ]
 
     def __str__(self):
         return f"Вопрос #{self.pk}: `{self.title}`"
@@ -113,6 +137,7 @@ class Answer(DefaultModel):
 
 class Tag(models.Model):
     name_tag = models.CharField(max_length=100, verbose_name="Имя тега")
+    objects = TagManager()
 
     def __str__(self):
         return self.name_tag

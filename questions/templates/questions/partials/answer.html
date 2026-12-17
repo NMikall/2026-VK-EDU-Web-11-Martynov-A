@@ -1,6 +1,8 @@
 {% load i18n %}
 {% load static %}
-<div class="p-2" id="answer-{{ answer.id }}">
+<div class="p-2" id="answer-{{ answer.id }}" data-answer-card="{{ answer.id }}"
+     data-created-seconds="{{ answer.created_at|date:'U' }}"
+     data-created-micros="{{ answer.created_at|date:'u' }}">
     <div class="card mb-3">
         <div class="row g-0">
             <div class="col-md-4 d-flex flex-column align-items-center">
